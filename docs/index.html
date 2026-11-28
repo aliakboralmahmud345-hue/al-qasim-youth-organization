@@ -221,28 +221,59 @@ async function logout(){
 }
 
 async function checkUser(){
- const {data:{user}, error} = await db.auth.getUser();
- if(error){
-  setAdminUI(false);
-  return;
- }
- if(!user || user.email?.toLowerCase() !== ADMIN_EMAIL.toLowerCase()){
-  setAdminUI(false);
-  return;
- }
+  const {data,error} = await db.auth.getUser();
 
- const {data:profile, error:profileError} = await db
-  .from("profiles")
-  .select("role,organization_id")
-  .eq("id",user.id)
-  .maybeSingle();
+  if(error){
+    setAdminUI(false);
+    $("adminStatus").textContent = "লগইন যাচাই সমস্যা: " + error.message;
+    return;
+  }
 
- setAdminUI(
-  !profileError &&
-  profile &&
-  profile.role === "super_admin" &&
-  profile.organization_id === ORG_ID
- );
+  const user = data.user;
+
+  if(!user){
+    setAdminUI(false);
+    $("adminStatus").textContent = "Google লগইন পাওয়া যায়নি।";
+    return;
+  }
+
+  if((user.email || "").toLowerCase() !== ADMIN_EMAIL.toLowerCase()){
+    setAdminUI(false);
+    $("adminStatus").textContent = "ভুল Google অ্যাকাউন্ট: " + user.email;
+    return;
+  }
+
+  const {data:profile,error:profileError} = await db
+    .from("profiles")
+    .select("role,organization_id")
+    .eq("id",user.id)
+    .maybeSingle();
+
+  if(profileError){
+    setAdminUI(false);
+    $("adminStatus").textContent = "প্রোফাইল যাচাই সমস্যা: " + profileError.message;
+    return;
+  }
+
+  if(!profile){
+    setAdminUI(false);
+    $("adminStatus").textContent = "profiles টেবিলে আপনার প্রোফাইল পাওয়া যায়নি।";
+    return;
+  }
+
+  if(profile.role !== "super_admin"){
+    setAdminUI(false);
+    $("adminStatus").textContent = "আপনার role হলো: " + profile.role;
+    return;
+  }
+
+  if(profile.organization_id !== ORG_ID){
+    setAdminUI(false);
+    $("adminStatus").textContent = "Organization ID মিলছে না।";
+    return;
+  }
+
+  setAdminUI(true);
 }
 
 async function loadData(){
