@@ -433,12 +433,18 @@ async function start(){
  await checkUser();
  await loadData();
 
- db.auth.onAuthStateChange(()=>{
+ db.auth.onAuthStateChange((event, session)=>{
+  if(event === "INITIAL_SESSION") return;
+
   setTimeout(async()=>{
-   await checkUser();
-   await loadData();
-  },100);
- });
+    if(session?.user){
+      await checkUser();
+    } else {
+      setAdminUI(false);
+    }
+    await loadData();
+  },500);
+});
 
  setInterval(loadData,15000);
 }
