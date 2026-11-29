@@ -221,20 +221,12 @@ async function logout(){
  await loadData();
 }
 
-async function checkUser(){
-  const {data,error} = await db.auth.getUser();
-
-  if(error){
-    setAdminUI(false);
-    $("adminStatus").textContent = "লগইন যাচাই সমস্যা: " + error.message;
-    return;
-  }
-
-  const user = data.user;
+async function checkUser(user){
+  const sequence = ++authCheckSequence;
 
   if(!user){
     setAdminUI(false);
-    $("adminStatus").textContent = "Google লগইন পাওয়া যায়নি।";
+    $("adminStatus").textContent = "আপনি দর্শক হিসেবে হিসাব দেখতে পারবেন।";
     return;
   }
 
@@ -244,11 +236,15 @@ async function checkUser(){
     return;
   }
 
+  $("adminStatus").textContent = "অ্যাডমিন অনুমতি যাচাই হচ্ছে...";
+
   const {data:profile,error:profileError} = await db
     .from("profiles")
     .select("role,organization_id")
     .eq("id",user.id)
     .maybeSingle();
+
+  if(sequence !== authCheckSequence) return;
 
   if(profileError){
     setAdminUI(false);
@@ -262,21 +258,15 @@ async function checkUser(){
     return;
   }
 
-  if(profile.role !== "super_admin"){
+  if(profile.role !== "super_admin" || profile.organization_id !== ORG_ID){
     setAdminUI(false);
-    $("adminStatus").textContent = "আপনার role হলো: " + profile.role;
-    return;
-  }
-
-  if(profile.organization_id !== ORG_ID){
-    setAdminUI(false);
-    $("adminStatus").textContent = "Organization ID মিলছে না।";
+    $("adminStatus").textContent = "অ্যাডমিন অনুমতি মিলছে না।";
     return;
   }
 
   setAdminUI(true);
+  $("adminStatus").textContent = "আপনি অ্যাডমিন হিসেবে লগইন করেছেন।";
 }
-
 async function loadData(){
  try{
   const [m,d,t] = await Promise.all([
@@ -426,28 +416,33 @@ $("transactionForm").addEventListener("submit",async e=>{
 });
 
 async function start(){
- $("joiningDate").value = localDate();
- $("dueMonth").value = localDate().slice(0,7)+"-01";
- $("dueDate").value = localDate();
- $("transactionDate").value = localDate();
+  $("joiningDate").value = localDate();
+  $("dueMonth").value = localDate().slice(0,7)+"-01";
+  $("dueDate").value = localDate();
+  $("transactionDate").value = localDate();
 
- await checkUser();
- await loadData();
+  db.auth.onAuthStateChange((event, session)=>{
+    setTimeout(async()=>{
+      if(event === "INITIAL_SESSION" ||
+         event === "SIGNED_IN" ||
+         event === "TOKEN_REFRESHED" ||
+         event === "USER_UPDATED"){
 
- db.auth.onAuthStateChange((event, session)=>{
-  if(event === "INITIAL_SESSION") return;
+        await checkUser(session?.user || null);
 
-  setTimeout(async()=>{
-    if(session?.user){
-      await checkUser();
-    } else {
-      setAdminUI(false);
-    }
-    await loadData();
-  },500);
-});
+      } else if(event === "SIGNED_OUT"){
+        authCheckSequence++;
+        setAdminUI(false);
+        $("adminStatus").textContent = "আপনি লগআউট করেছেন।";
+      }
 
- setInterval(loadData,15000);
+      await loadData();
+    },0);
+  });
+
+  await loadData();
+
+  setInterval(loadData,15000);
 }
 
 start();
