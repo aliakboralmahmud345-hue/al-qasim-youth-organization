@@ -179,7 +179,7 @@ let isAdmin = false;
 let members = [];
 let dues = [];
 let transactions = [];
-
+let authCheckSequence = 0;
 const $ = id => document.getElementById(id);
 const money = n => "৳ " + Number(n || 0).toLocaleString("en-BD");
 const safe = value => String(value ?? "").replace(/[&<>"']/g, c => ({
